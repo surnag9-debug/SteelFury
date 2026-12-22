@@ -1,0 +1,807 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Steel Fury</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #1e293b 0%, #0f172a 55%, #020617 100%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-display {
+      font-family: 'Chakra Petch', sans-serif;
+    }
+    .btn-game {
+      transition: transform 0.12s ease, box-shadow 0.12s ease, filter 0.12s ease;
+    }
+    .btn-game:hover { transform: translateY(-1px); filter: brightness(1.08); }
+    .btn-game:active { transform: translateY(1px); }
+    .map-pill, .ai-pill { transition: all 0.15s ease; }
+    .map-pill.active {
+      background: linear-gradient(135deg, #06b6d4, #2563eb);
+      color: #fff;
+      border-color: #67e8f9;
+      box-shadow: 0 0 12px rgba(6, 182, 212, 0.45);
+    }
+    .ai-pill.active {
+      background: linear-gradient(135deg, #10b981, #0d9488);
+      color: #fff;
+      border-color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      outline: none;
+      touch-action: none;
+    }
+    .touch-zone {
+      touch-action: none;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    .touch-btn {
+      touch-action: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: transform 0.08s ease, filter 0.08s ease;
+    }
+    .touch-btn:active {
+      transform: scale(0.9);
+      filter: brightness(1.25);
+    }
+  </style>
+</head>
+<body class="flex flex-col items-center justify-center p-2 sm:p-4 select-none">
+
+  <div class="w-full max-w-5xl flex flex-col gap-2 sm:gap-3">
+    <!-- Top HUD -->
+    <header class="w-full bg-slate-900/90 border border-slate-700/80 rounded-2xl p-2.5 sm:p-3 shadow-2xl backdrop-blur">
+      <div class="flex flex-col lg:flex-row items-center justify-between gap-2.5">
+        <!-- Player 1 HUD -->
+        <div class="w-full lg:w-[40%] flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-3 h-3 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+              <span class="font-display font-bold text-sm text-emerald-300 tracking-wide">P1 GREEN</span>
+              <span id="p1-score" class="font-display text-xs px-1.5 py-0.5 rounded bg-emerald-950/90 text-emerald-300 border border-emerald-700/70">0</span>
+            </div>
+            <span id="p1-hp-text" class="font-display text-xs font-bold text-emerald-300 tabular-nums">15/15</span>
+          </div>
+          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700">
+            <div id="p1-hp-bar" class="h-full bg-gradient-to-r from-emerald-500 to-emerald-300 transition-all duration-150" style="width:100%"></div>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span id="p1-special-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-600/70">SP: 2/2 [E]</span>
+            <span id="p1-rocket-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-950/90 text-orange-300 border border-orange-500/70">RK: 2/2 [R]</span>
+            <span id="p1-shield-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-950/90 text-sky-300 border border-sky-600/70">SH: 2/2 [F]</span>
+            <span id="p1-armour-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-950/90 text-emerald-200 border border-emerald-500/70">ARM: 0/4 [G]</span>
+            <span id="p1-fuel-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-950/90 text-cyan-300 border border-cyan-600/70">TURBO</span>
+          </div>
+        </div>
+
+        <!-- Center Controls -->
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="map-badge" class="font-display text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-800 border border-slate-600 text-cyan-300">MAP 1</span>
+          <button id="sound-btn" class="btn-game px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200 hover:bg-slate-700" title="Toggle Sound">🔊 ON</button>
+          <button id="restart-btn" class="btn-game px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200 hover:bg-slate-700">↻ Round</button>
+          <button id="menu-btn" class="btn-game px-2.5 py-1.5 rounded-lg bg-slate-800 border border-slate-600 text-xs font-semibold text-slate-200 hover:bg-slate-700">Menu</button>
+        </div>
+
+        <!-- Player 2 HUD -->
+        <div class="w-full lg:w-[40%] flex flex-col gap-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <span id="p2-hp-text" class="font-display text-xs font-bold text-rose-300 tabular-nums">15/15</span>
+            <div class="flex items-center gap-2">
+              <span id="p2-score" class="font-display text-xs px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-300 border border-rose-700/70">0</span>
+              <span id="p2-label" class="font-display font-bold text-sm text-rose-300 tracking-wide">P2 RED</span>
+              <span class="w-3 h-3 rounded-full bg-rose-400 shadow-[0_0_8px_#fb7185]"></span>
+            </div>
+          </div>
+          <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden border border-slate-700 flex justify-end">
+            <div id="p2-hp-bar" class="h-full bg-gradient-to-l from-rose-500 to-rose-300 transition-all duration-150" style="width:100%"></div>
+          </div>
+          <div class="flex flex-wrap items-center justify-end gap-1.5">
+            <span id="p2-fuel-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-cyan-950/90 text-cyan-300 border border-cyan-600/70">TURBO</span>
+            <span id="p2-armour-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-rose-950/90 text-rose-200 border border-rose-500/70">ARM: 0/4 [,]</span>
+            <span id="p2-shield-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-950/90 text-sky-300 border border-sky-600/70">SH: 2/2 [.]</span>
+            <span id="p2-rocket-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-orange-950/90 text-orange-300 border border-orange-500/70">RK: 2/2 [M]</span>
+            <span id="p2-special-text" class="font-display text-[10px] font-bold px-1.5 py-0.5 rounded bg-amber-950/90 text-amber-300 border border-amber-600/70">SP: 2/2 [/]</span>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Arena Container -->
+    <main class="relative w-full aspect-[16/10] bg-slate-950 rounded-2xl border-2 border-slate-700/90 shadow-[0_20px_50px_rgba(0,0,0,0.65)] overflow-hidden">
+      <canvas id="gameCanvas" tabindex="0"></canvas>
+
+      <!-- Main Menu Overlay -->
+      <div id="menu-overlay" class="absolute inset-0 bg-slate-950/88 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-3 sm:gap-4 z-20 overflow-y-auto">
+        <div class="text-center">
+          <h1 class="font-display text-3xl sm:text-5xl font-bold tracking-wider text-transparent bg-clip-text bg-gradient-to-r from-emerald-300 via-cyan-300 to-rose-300 drop-shadow">
+            STEEL FURY
+          </h1>
+          <p class="text-slate-400 text-xs sm:text-sm mt-1">10 Maps • Stealth Tunnels • Land Mines • Surprise Drops • 10 AI Levels</p>
+        </div>
+
+        <!-- Map Selector (10 Maps) -->
+        <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700 rounded-xl p-2.5 flex flex-col items-center gap-2">
+          <span class="font-display text-xs font-bold tracking-widest text-slate-300 uppercase">Select Arena Map (Maps 6–10 feature Stealth Tunnels!)</span>
+          <div id="map-selector" class="flex flex-wrap items-center justify-center gap-1.5">
+            <button data-map="0" class="map-pill active px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-[11px] font-semibold text-slate-200">1. Classic</button>
+            <button data-map="1" class="map-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-[11px] font-semibold text-slate-200">2. Crossroads</button>
+            <button data-map="2" class="map-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-[11px] font-semibold text-slate-200">3. Twin Fortress</button>
+            <button data-map="3" class="map-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-[11px] font-semibold text-slate-200">4. Corridors</button>
+            <button data-map="4" class="map-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-[11px] font-semibold text-slate-200">5. Bunker Grid</button>
+            <button data-map="5" class="map-pill px-2.5 py-1 rounded-lg border border-cyan-700/70 bg-slate-800 text-[11px] font-semibold text-cyan-200">6. Shadow Tunnels</button>
+            <button data-map="6" class="map-pill px-2.5 py-1 rounded-lg border border-cyan-700/70 bg-slate-800 text-[11px] font-semibold text-cyan-200">7. Underground</button>
+            <button data-map="7" class="map-pill px-2.5 py-1 rounded-lg border border-cyan-700/70 bg-slate-800 text-[11px] font-semibold text-cyan-200">8. Viper Pass</button>
+            <button data-map="8" class="map-pill px-2.5 py-1 rounded-lg border border-cyan-700/70 bg-slate-800 text-[11px] font-semibold text-cyan-200">9. Canyon Hideout</button>
+            <button data-map="9" class="map-pill px-2.5 py-1 rounded-lg border border-cyan-700/70 bg-slate-800 text-[11px] font-semibold text-cyan-200">10. Metro Maze</button>
+          </div>
+        </div>
+
+        <!-- AI Difficulty Selector (1P Mode) -->
+        <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700 rounded-xl p-2.5 flex flex-col items-center justify-center gap-2">
+          <span class="font-display text-xs font-bold tracking-widest text-emerald-300 uppercase">AI Level (1P): <span id="ai-level-name" class="text-cyan-300">Lv 3 — Trooper</span></span>
+          <div id="ai-selector" class="flex flex-wrap items-center justify-center gap-1.5">
+            <button data-ai="1" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">1</button>
+            <button data-ai="2" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">2</button>
+            <button data-ai="3" class="ai-pill active px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">3</button>
+            <button data-ai="4" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">4</button>
+            <button data-ai="5" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">5</button>
+            <button data-ai="6" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">6</button>
+            <button data-ai="7" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">7</button>
+            <button data-ai="8" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">8</button>
+            <button data-ai="9" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">9</button>
+            <button data-ai="10" class="ai-pill px-2.5 py-1 rounded-lg border border-slate-600 bg-slate-800 text-xs font-bold text-slate-200">10</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button id="start-1p-btn" class="btn-game px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 font-display font-bold text-base tracking-wider text-white shadow-lg">
+            ▶ 1P VS AI
+          </button>
+          <button id="start-2p-btn" class="btn-game px-6 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 font-display font-bold text-base tracking-wider text-white shadow-lg">
+            ⚔ 2P LOCAL
+          </button>
+        </div>
+
+        <div class="text-[11px] text-slate-400 text-center mt-1">
+          © 2026 <span class="text-slate-200 font-semibold">Shivanand Pathak</span>. All Rights Reserved.
+        </div>
+      </div>
+
+      <!-- Round Over Overlay -->
+      <div id="gameover-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-4 gap-4 z-20">
+        <h2 id="winner-text" class="font-display text-3xl sm:text-5xl font-bold tracking-wider text-emerald-300">P1 WINS!</h2>
+        <div class="flex flex-wrap items-center justify-center gap-3">
+          <button id="play-again-btn" class="btn-game px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 font-display font-bold text-white">↻ Rematch</button>
+          <button id="next-map-btn" class="btn-game px-5 py-2.5 rounded-xl bg-cyan-600 hover:bg-cyan-500 font-display font-bold text-white">Next Map →</button>
+          <button id="gameover-menu-btn" class="btn-game px-5 py-2.5 rounded-xl bg-slate-700 hover:bg-slate-600 font-display font-bold text-white">Menu</button>
+        </div>
+      </div>
+
+      <!-- On-Screen Touch Controls -->
+      <div id="touch-controls" class="pointer-events-none absolute inset-0 flex items-end justify-between p-3 sm:p-5 z-10">
+        <div id="touch-joystick" class="touch-zone pointer-events-auto relative w-28 h-28 sm:w-36 sm:h-36 rounded-full bg-slate-900/35 border-2 border-emerald-400/40 backdrop-blur-[2px] flex items-center justify-center">
+          <div id="touch-stick-knob" class="w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-400/55 border border-emerald-200/70 shadow-lg pointer-events-none"></div>
+        </div>
+        <div class="pointer-events-auto flex flex-col items-end gap-2">
+          <div class="flex items-center gap-2">
+            <button id="tb-special" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-amber-500/35 border-2 border-amber-300/60 font-display text-[10px] sm:text-xs font-bold text-amber-100">2× SP</button>
+            <button id="tb-rocket" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-orange-500/35 border-2 border-orange-300/60 font-display text-[10px] sm:text-xs font-bold text-orange-100">10× RK</button>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="tb-shield" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-sky-500/35 border-2 border-sky-300/60 font-display text-[10px] sm:text-xs font-bold text-sky-100">5s SH</button>
+            <button id="tb-armour" class="touch-btn w-12 h-12 sm:w-14 sm:h-14 rounded-full bg-emerald-500/35 border-2 border-emerald-300/60 font-display text-[10px] sm:text-xs font-bold text-emerald-100">ARM</button>
+            <button id="tb-fire" class="touch-btn w-16 h-16 sm:w-20 sm:h-20 rounded-full bg-rose-500/45 border-2 border-rose-300/70 font-display text-xs sm:text-sm font-bold text-white shadow-lg">FIRE</button>
+          </div>
+        </div>
+      </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="text-center text-[11px] text-slate-400">
+      Steel Fury • © 2026 <span class="text-slate-200 font-semibold">Shivanand Pathak</span>. All Rights Reserved.
+    </footer>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const ARENA_W = 1000, ARENA_H = 625;
+
+    let gameState = 'menu';
+    let gameMode = 'ai';
+    let currentMapIdx = 0;
+    let aiLevel = 3;
+    let soundOn = true;
+    let lastTime = 0;
+    let scores = { p1: 0, p2: 0 };
+
+    // Audio
+    let audioCtx = null;
+    function playTone(freq, dur = 0.08, type = 'square', vol = 0.06, endFreq = null) {
+      if (!soundOn) return;
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      if (endFreq) osc.frequency.exponentialRampToValueAtTime(endFreq, audioCtx.currentTime + dur);
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    }
+
+    const AI_NAMES = [
+      '', 'Lv 1 — Rookie', 'Lv 2 — Cadet', 'Lv 3 — Trooper', 'Lv 4 — Sergeant',
+      'Lv 5 — Veteran', 'Lv 6 — Commando', 'Lv 7 — Sniper', 'Lv 8 — Ace',
+      'Lv 9 — Legend', 'Lv 10 — Godlike'
+    ];
+
+    const MAPS = [
+      { name: 'Classic', walls: [[440,180,120,265,false],[220,120,60,120,true],[220,385,60,120,true],[720,120,60,120,true],[720,385,60,120,true]], tunnels: [] },
+      { name: 'Crossroads', walls: [[470,80,60,140,false],[470,405,60,140,false],[260,280,140,60,false],[600,280,140,60,false]], tunnels: [] },
+      { name: 'Twin Fortress', walls: [[220,160,40,305,false],[740,160,40,305,false],[460,260,80,105,true]], tunnels: [] },
+      { name: 'Corridors', walls: [[180,120,220,35,false],[600,120,220,35,false],[180,470,220,35,false],[600,470,220,35,false],[460,220,80,185,true]], tunnels: [] },
+      { name: 'Bunker Grid', walls: [[260,140,90,90,true],[650,140,90,90,true],[260,395,90,90,true],[650,395,90,90,true],[455,268,90,90,false]], tunnels: [] },
+      { name: 'Shadow Tunnels', walls: [[440,220,120,185,false]], tunnels: [[180,140,160,80],[660,405,160,80],[420,60,160,70]] },
+      { name: 'Underground', walls: [[300,180,40,265,false],[660,180,40,265,false]], tunnels: [[420,120,160,90],[420,415,160,90]] },
+      { name: 'Viper Pass', walls: [[220,100,40,160,true],[740,365,40,160,true],[470,240,60,145,false]], tunnels: [[220,360,180,90],[600,175,180,90]] },
+      { name: 'Canyon Hideout', walls: [[360,100,280,35,false],[360,490,280,35,false]], tunnels: [[150,240,140,145],[710,240,140,145]] },
+      { name: 'Metro Maze', walls: [[250,210,130,30,false],[620,385,130,30,false],[470,120,60,110,true],[470,395,60,110,true]], tunnels: [[200,80,140,70],[660,475,140,70],[420,275,160,75]] }
+    ];
+
+    let walls = [], tunnels = [], bullets = [], particles = [], mines = [], armourBricks = [], tanks = [];
+    const keys = new Set();
+    let touchMove = { x: 0, y: 0 };
+    let touchFireHeld = false;
+
+    function createTank(id, x, y, angle, color, bodyDark) {
+      return {
+        id, x, y, angle, radius: 22, hp: 15, maxHp: 15,
+        color, bodyDark, speed: 200, cooldown: 0, recoil: 0,
+        hitFlash: 0, shakeTimer: 0,
+        specialAmmo: 2, rockets: 2, shields: 2, shieldTimer: 0,
+        armourBricks: 0, armourUsed: false, armourTimer: 0,
+        fuel: 5, maxFuel: 5, boosting: false,
+        inTunnel: false, dead: false
+      };
+    }
+
+    function applyDamage(tank, amount) {
+      if (tank.dead || tank.shieldTimer > 0) return;
+      if (tank.armourTimer > 0) amount = Math.max(0.5, amount * 0.5);
+      tank.hp = Math.max(0, tank.hp - amount);
+      tank.hitFlash = 0.22;
+      // Local tank jitter only (no whole-screen shake!)
+      tank.shakeTimer = 0.25;
+      playTone(150, 0.14, 'sawtooth', 0.08, 60);
+      spawnParticles(tank.x, tank.y, tank.color, 10);
+      if (tank.hp <= 0) {
+        tank.dead = true;
+        spawnParticles(tank.x, tank.y, '#fbbf24', 28);
+        playTone(90, 0.4, 'sawtooth', 0.12, 30);
+        endRound(tank.id === 1 ? 2 : 1);
+      }
+      updateHUD();
+    }
+
+    function spawnParticles(x, y, color, count = 8) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2;
+        const spd = 40 + Math.random() * 140;
+        particles.push({ x, y, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd, life: 0.35 + Math.random() * 0.25, maxLife: 0.6, color, r: 2 + Math.random() * 3 });
+      }
+    }
+
+    function initRound() {
+      const m = MAPS[currentMapIdx];
+      walls = m.walls.map(w => ({ x: w[0], y: w[1], w: w[2], h: w[3], destructible: w[4], hp: w[4] ? 4 : 999 }));
+      tunnels = m.tunnels.map(t => ({ x: t[0], y: t[1], w: t[2], h: t[3] }));
+      bullets = [];
+      particles = [];
+      mines = [];
+      armourBricks = [];
+      tanks = [
+        createTank(1, 90, ARENA_H / 2, 0, '#10b981', '#065f46'),
+        createTank(2, ARENA_W - 90, ARENA_H / 2, Math.PI, '#f43f5e', '#881337')
+      ];
+      // Random mines
+      for (let i = 0; i < 6; i++) {
+        const pt = findSafeSpot(24);
+        if (pt) mines.push({ x: pt.x, y: pt.y, r: 10, pulse: Math.random() * 6 });
+      }
+      // 4 Armour bricks per tank
+      for (let i = 0; i < 4; i++) {
+        const p1 = findSafeSpot(18);
+        if (p1) armourBricks.push({ x: p1.x, y: p1.y, owner: 1 });
+        const p2 = findSafeSpot(18);
+        if (p2) armourBricks.push({ x: p2.x, y: p2.y, owner: 2 });
+      }
+      document.getElementById('map-badge').textContent = `MAP ${currentMapIdx + 1}: ${m.name.toUpperCase()}`;
+      document.getElementById('p2-label').textContent = gameMode === 'ai' ? `P2 AI (LV ${aiLevel})` : 'P2 RED';
+      updateHUD();
+    }
+
+    function findSafeSpot(pad) {
+      for (let tries = 0; tries < 80; tries++) {
+        const x = 140 + Math.random() * (ARENA_W - 280);
+        const y = 70 + Math.random() * (ARENA_H - 140);
+        if (!walls.some(w => x + pad > w.x && x - pad < w.x + w.w && y + pad > w.y && y - pad < w.y + w.h)) {
+          return { x, y };
+        }
+      }
+      return null;
+    }
+
+    function endRound(winnerId) {
+      gameState = 'gameover';
+      if (winnerId === 1) scores.p1++; else scores.p2++;
+      const el = document.getElementById('winner-text');
+      el.textContent = winnerId === 1 ? 'P1 GREEN WINS!' : (gameMode === 'ai' ? `AI (LV ${aiLevel}) WINS!` : 'P2 RED WINS!');
+      el.className = `font-display text-3xl sm:text-5xl font-bold tracking-wider ${winnerId === 1 ? 'text-emerald-300' : 'text-rose-300'}`;
+      document.getElementById('gameover-overlay').classList.remove('hidden');
+      updateHUD();
+    }
+
+    function fireBullet(tank, type = 'normal') {
+      if (tank.dead || tank.cooldown > 0) return;
+      if (type === 'special' && tank.specialAmmo <= 0) return;
+      if (type === 'rocket' && tank.rockets <= 0) return;
+      if (type === 'special') tank.specialAmmo--;
+      if (type === 'rocket') tank.rockets--;
+      const spd = type === 'rocket' ? 1200 : 480;
+      const dmg = type === 'rocket' ? 3 : (type === 'special' ? 2 : 1);
+      bullets.push({
+        owner: tank.id, type, dmg,
+        x: tank.x + Math.cos(tank.angle) * 28,
+        y: tank.y + Math.sin(tank.angle) * 28,
+        vx: Math.cos(tank.angle) * spd,
+        vy: Math.sin(tank.angle) * spd,
+        r: type === 'rocket' ? 6 : (type === 'special' ? 6 : 4)
+      });
+      tank.cooldown = type === 'rocket' ? 0.35 : 0.25;
+      tank.recoil = 6;
+      playTone(type === 'rocket' ? 220 : 520, type === 'rocket' ? 0.2 : 0.08, type === 'rocket' ? 'sawtooth' : 'square', 0.06, 110);
+      updateHUD();
+    }
+
+    function activateShield(tank) {
+      if (tank.dead || tank.shields <= 0 || tank.shieldTimer > 0) return;
+      tank.shields--;
+      tank.shieldTimer = 5;
+      playTone(660, 0.18, 'sine', 0.07, 990);
+      updateHUD();
+    }
+
+    function activateArmour(tank) {
+      if (tank.dead || tank.armourUsed || tank.armourBricks < 4) return;
+      tank.armourUsed = true;
+      tank.armourTimer = 10;
+      playTone(330, 0.25, 'triangle', 0.09, 660);
+      updateHUD();
+    }
+
+    function moveTank(tank, mx, my, dt) {
+      const len = Math.hypot(mx, my);
+      if (len > 0.05) {
+        const nx = mx / Math.max(1, len), ny = my / Math.max(1, len);
+        tank.angle = Math.atan2(ny, nx);
+        const speed = tank.speed * (tank.boosting && tank.fuel > 0 ? 1.45 : 1);
+        const nextX = Math.max(tank.radius, Math.min(ARENA_W - tank.radius, tank.x + nx * speed * dt));
+        const nextY = Math.max(tank.radius, Math.min(ARENA_H - tank.radius, tank.y + ny * speed * dt));
+        if (!walls.some(w => nextX + tank.radius > w.x && nextX - tank.radius < w.x + w.w && tank.y + tank.radius > w.y && tank.y - tank.radius < w.y + w.h)) tank.x = nextX;
+        if (!walls.some(w => tank.x + tank.radius > w.x && tank.x - tank.radius < w.x + w.w && nextY + tank.radius > w.y && nextY - tank.radius < w.y + w.h)) tank.y = nextY;
+        if (tank.boosting) tank.fuel = Math.max(0, tank.fuel - dt);
+      } else if (!tank.boosting) {
+        tank.fuel = Math.min(tank.maxFuel, tank.fuel + dt * 0.8);
+      }
+      tank.inTunnel = tunnels.some(t => tank.x > t.x && tank.x < t.x + t.w && tank.y > t.y && tank.y < t.y + t.h);
+    }
+
+    function updateAI(ai, target, dt) {
+      if (ai.dead || target.dead) return;
+      const dx = target.x - ai.x, dy = target.y - ai.y;
+      const dist = Math.hypot(dx, dy);
+      const speedFactor = 0.45 + aiLevel * 0.06;
+      const mx = dist > 180 ? dx / dist : (dist < 110 ? -dx / dist : Math.sin(performance.now() * 0.002));
+      const my = dist > 180 ? dy / dist : (dist < 110 ? -dy / dist : Math.cos(performance.now() * 0.002));
+      moveTank(ai, mx * speedFactor, my * speedFactor, dt);
+      ai.angle = Math.atan2(dy, dx);
+      if (ai.cooldown <= 0 && Math.random() < 0.02 + aiLevel * 0.006) {
+        if (ai.rockets > 0 && Math.random() < 0.12) fireBullet(ai, 'rocket');
+        else if (ai.specialAmmo > 0 && Math.random() < 0.2) fireBullet(ai, 'special');
+        else fireBullet(ai, 'normal');
+      }
+      if (ai.hp <= 5 && ai.shields > 0 && ai.shieldTimer <= 0) activateShield(ai);
+      if (ai.hp <= 6 && !ai.armourUsed && ai.armourBricks >= 4) activateArmour(ai);
+    }
+
+    function update(dt) {
+      if (gameState !== 'playing') return;
+      const p1 = tanks[0], p2 = tanks[1];
+      tanks.forEach(t => {
+        if (t.cooldown > 0) t.cooldown -= dt;
+        if (t.recoil > 0) t.recoil = Math.max(0, t.recoil - dt * 28);
+        if (t.hitFlash > 0) t.hitFlash = Math.max(0, t.hitFlash - dt);
+        if (t.shakeTimer > 0) t.shakeTimer = Math.max(0, t.shakeTimer - dt);
+        if (t.shieldTimer > 0) t.shieldTimer = Math.max(0, t.shieldTimer - dt);
+        if (t.armourTimer > 0) t.armourTimer = Math.max(0, t.armourTimer - dt);
+      });
+
+      // P1 Input (Keyboard + Touch)
+      let p1x = (keys.has('KeyD') ? 1 : 0) - (keys.has('KeyA') ? 1 : 0) + touchMove.x;
+      let p1y = (keys.has('KeyS') ? 1 : 0) - (keys.has('KeyW') ? 1 : 0) + touchMove.y;
+      moveTank(p1, p1x, p1y, dt);
+      if (keys.has('Space') || touchFireHeld) fireBullet(p1, 'normal');
+
+      // P2 or AI
+      if (gameMode === 'ai') {
+        updateAI(p2, p1, dt);
+      } else {
+        let p2x = (keys.has('ArrowRight') ? 1 : 0) - (keys.has('ArrowLeft') ? 1 : 0);
+        let p2y = (keys.has('ArrowDown') ? 1 : 0) - (keys.has('ArrowUp') ? 1 : 0);
+        moveTank(p2, p2x, p2y, dt);
+        if (keys.has('Enter') || keys.has('NumpadEnter')) fireBullet(p2, 'normal');
+      }
+
+      // Mines & Armour Bricks
+      tanks.forEach(t => {
+        if (t.dead) return;
+        for (let i = mines.length - 1; i >= 0; i--) {
+          if (Math.hypot(t.x - mines[i].x, t.y - mines[i].y) < t.radius + mines[i].r) {
+            spawnParticles(mines[i].x, mines[i].y, '#f97316', 18);
+            mines.splice(i, 1);
+            applyDamage(t, 2);
+          }
+        }
+        for (let i = armourBricks.length - 1; i >= 0; i--) {
+          const b = armourBricks[i];
+          if (b.owner === t.id && Math.hypot(t.x - b.x, t.y - b.y) < t.radius + 14) {
+            t.armourBricks++;
+            armourBricks.splice(i, 1);
+            playTone(740, 0.08, 'sine', 0.06, 980);
+            updateHUD();
+          }
+        }
+      });
+
+      // Bullets
+      for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        const steps = b.type === 'rocket' ? 4 : 1;
+        let hit = false;
+        for (let s = 0; s < steps && !hit; s++) {
+          b.x += (b.vx * dt) / steps;
+          b.y += (b.vy * dt) / steps;
+          if (b.x < 0 || b.x > ARENA_W || b.y < 0 || b.y > ARENA_H) { hit = true; break; }
+          for (let wIdx = walls.length - 1; wIdx >= 0; wIdx--) {
+            const w = walls[wIdx];
+            if (b.x + b.r > w.x && b.x - b.r < w.x + w.w && b.y + b.r > w.y && b.y - b.r < w.y + w.h) {
+              if (w.destructible) {
+                w.hp -= b.dmg;
+                if (w.hp <= 0) walls.splice(wIdx, 1);
+              }
+              spawnParticles(b.x, b.y, '#cbd5e1', 5);
+              hit = true;
+              break;
+            }
+          }
+          if (hit) break;
+          for (const t of tanks) {
+            if (!t.dead && t.id !== b.owner && Math.hypot(b.x - t.x, b.y - t.y) < t.radius + b.r) {
+              applyDamage(t, b.dmg);
+              hit = true;
+              break;
+            }
+          }
+        }
+        if (hit) bullets.splice(i, 1);
+      }
+
+      // Particles
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const p = particles[i];
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.life -= dt;
+        if (p.life <= 0) particles.splice(i, 1);
+      }
+    }
+
+    function drawTank(t) {
+      if (t.dead) return;
+      ctx.save();
+      // Only shake this specific tank when it takes damage
+      const jx = t.shakeTimer > 0 ? (Math.random() - 0.5) * 10 * (t.shakeTimer / 0.25) : 0;
+      const jy = t.shakeTimer > 0 ? (Math.random() - 0.5) * 10 * (t.shakeTimer / 0.25) : 0;
+      ctx.translate(t.x + jx, t.y + jy);
+      if (t.inTunnel) ctx.globalAlpha = 0.45;
+      ctx.rotate(t.angle);
+
+      // Ground shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.4)';
+      ctx.fillRect(-20, -14, 44, 34);
+
+      // Treads
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-20, -19, 40, 8);
+      ctx.fillRect(-20, 11, 40, 8);
+
+      // Hull
+      ctx.fillStyle = t.hitFlash > 0 ? '#ffffff' : t.color;
+      ctx.fillRect(-18, -14, 36, 28);
+      ctx.strokeStyle = t.bodyDark;
+      ctx.lineWidth = 2;
+      ctx.strokeRect(-18, -14, 36, 28);
+
+      // Barrel
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(4 - t.recoil, -4, 24, 8);
+
+      // Turret
+      ctx.beginPath();
+      ctx.arc(0, 0, 11, 0, Math.PI * 2);
+      ctx.fillStyle = t.bodyDark;
+      ctx.fill();
+      ctx.strokeStyle = '#f8fafc';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+
+      ctx.restore();
+
+      // Shield dome
+      if (t.shieldTimer > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.radius + 10, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(56,189,248,0.85)';
+        ctx.lineWidth = 3;
+        ctx.fillStyle = 'rgba(56,189,248,0.16)';
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
+      // Heavy Armour ring
+      if (t.armourTimer > 0) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.radius + 6, 0, Math.PI * 2);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 4;
+        ctx.setLineDash([8, 4]);
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    function render() {
+      ctx.clearRect(0, 0, ARENA_W, ARENA_H);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(0, 0, ARENA_W, ARENA_H);
+
+      // Grid
+      ctx.strokeStyle = 'rgba(51,65,85,0.35)';
+      ctx.lineWidth = 1;
+      for (let x = 0; x < ARENA_W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, ARENA_H); ctx.stroke(); }
+      for (let y = 0; y < ARENA_H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(ARENA_W, y); ctx.stroke(); }
+
+      // Tunnels
+      tunnels.forEach(t => {
+        ctx.fillStyle = 'rgba(2,6,23,0.75)';
+        ctx.fillRect(t.x, t.y, t.w, t.h);
+        ctx.strokeStyle = 'rgba(34,211,238,0.45)';
+        ctx.setLineDash([6, 6]);
+        ctx.strokeRect(t.x, t.y, t.w, t.h);
+        ctx.setLineDash([]);
+      });
+
+      // Walls
+      walls.forEach(w => {
+        ctx.fillStyle = 'rgba(0,0,0,0.45)';
+        ctx.fillRect(w.x + 5, w.y + 6, w.w, w.h);
+        ctx.fillStyle = w.destructible ? '#b45309' : '#475569';
+        ctx.fillRect(w.x, w.y, w.w, w.h);
+        ctx.strokeStyle = w.destructible ? '#fbbf24' : '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(w.x, w.y, w.w, w.h);
+      });
+
+      // Mines
+      mines.forEach(m => {
+        m.pulse += 0.1;
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, m.r, 0, Math.PI * 2);
+        ctx.fillStyle = '#334155';
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(m.x, m.y, 3.5, 0, Math.PI * 2);
+        ctx.fillStyle = Math.sin(m.pulse) > 0 ? '#ef4444' : '#7f1d1d';
+        ctx.fill();
+      });
+
+      // Armour bricks
+      armourBricks.forEach(b => {
+        ctx.fillStyle = b.owner === 1 ? '#10b981' : '#f43f5e';
+        ctx.fillRect(b.x - 8, b.y - 6, 16, 12);
+        ctx.strokeStyle = '#facc15';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(b.x - 8, b.y - 6, 16, 12);
+      });
+
+      // Tanks
+      tanks.forEach(drawTank);
+
+      // Bullets
+      bullets.forEach(b => {
+        ctx.beginPath();
+        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.fillStyle = b.type === 'rocket' ? '#f97316' : (b.type === 'special' ? '#fbbf24' : '#f8fafc');
+        ctx.fill();
+      });
+
+      // Particles
+      particles.forEach(p => {
+        ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+        ctx.fill();
+      });
+      ctx.globalAlpha = 1;
+    }
+
+    function updateHUD() {
+      const p1 = tanks[0], p2 = tanks[1];
+      if (!p1 || !p2) return;
+      document.getElementById('p1-hp-text').textContent = `${Math.ceil(p1.hp)}/${p1.maxHp}`;
+      document.getElementById('p1-hp-bar').style.width = `${(p1.hp / p1.maxHp) * 100}%`;
+      document.getElementById('p1-score').textContent = scores.p1;
+      document.getElementById('p1-special-text').textContent = `SP: ${p1.specialAmmo}/2 [E]`;
+      document.getElementById('p1-rocket-text').textContent = `RK: ${p1.rockets}/2 [R]`;
+      document.getElementById('p1-shield-text').textContent = p1.shieldTimer > 0 ? `SH: ${p1.shieldTimer.toFixed(1)}s` : `SH: ${p1.shields}/2 [F]`;
+      document.getElementById('p1-armour-text').textContent = p1.armourTimer > 0 ? `ARM: ${p1.armourTimer.toFixed(1)}s` : (p1.armourUsed ? 'ARM: USED' : `ARM: ${p1.armourBricks}/4 [G]`);
+
+      document.getElementById('p2-hp-text').textContent = `${Math.ceil(p2.hp)}/${p2.maxHp}`;
+      document.getElementById('p2-hp-bar').style.width = `${(p2.hp / p2.maxHp) * 100}%`;
+      document.getElementById('p2-score').textContent = scores.p2;
+      document.getElementById('p2-special-text').textContent = `SP: ${p2.specialAmmo}/2 [/]`;
+      document.getElementById('p2-rocket-text').textContent = `RK: ${p2.rockets}/2 [M]`;
+      document.getElementById('p2-shield-text').textContent = p2.shieldTimer > 0 ? `SH: ${p2.shieldTimer.toFixed(1)}s` : `SH: ${p2.shields}/2 [.]`;
+      document.getElementById('p2-armour-text').textContent = p2.armourTimer > 0 ? `ARM: ${p2.armourTimer.toFixed(1)}s` : (p2.armourUsed ? 'ARM: USED' : `ARM: ${p2.armourBricks}/4 [,]`);
+    }
+
+    function resizeCanvas() {
+      canvas.width = ARENA_W;
+      canvas.height = ARENA_H;
+    }
+
+    function loop(ts) {
+      const dt = Math.min(0.05, (ts - lastTime) / 1000 || 0.016);
+      lastTime = ts;
+      update(dt);
+      render();
+      requestAnimationFrame(loop);
+    }
+
+    // Events
+    window.addEventListener('keydown', e => {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+      keys.add(e.code);
+      if (gameState !== 'playing') return;
+      const p1 = tanks[0], p2 = tanks[1];
+      if (e.code === 'KeyE') fireBullet(p1, 'special');
+      if (e.code === 'KeyR') fireBullet(p1, 'rocket');
+      if (e.code === 'KeyF') activateShield(p1);
+      if (e.code === 'KeyG') activateArmour(p1);
+      if (gameMode === 'pvp') {
+        if (e.code === 'Slash') fireBullet(p2, 'special');
+        if (e.code === 'KeyM' || e.code === 'Backslash') fireBullet(p2, 'rocket');
+        if (e.code === 'Period') activateShield(p2);
+        if (e.code === 'Comma') activateArmour(p2);
+      }
+    });
+    window.addEventListener('keyup', e => keys.delete(e.code));
+    window.addEventListener('blur', () => keys.clear());
+
+    // Touch Joystick
+    const joy = document.getElementById('touch-joystick');
+    const knob = document.getElementById('touch-stick-knob');
+    function handleJoy(e) {
+      const rect = joy.getBoundingClientRect();
+      const t = e.touches[0];
+      if (!t) return;
+      const cx = rect.left + rect.width / 2, cy = rect.top + rect.height / 2;
+      const maxR = rect.width * 0.36;
+      const dx = t.clientX - cx, dy = t.clientY - cy;
+      const d = Math.hypot(dx, dy);
+      const clamped = Math.min(d, maxR);
+      const ang = Math.atan2(dy, dx);
+      touchMove.x = d > 6 ? (Math.cos(ang) * clamped) / maxR : 0;
+      touchMove.y = d > 6 ? (Math.sin(ang) * clamped) / maxR : 0;
+      knob.style.transform = `translate(${touchMove.x * maxR}px, ${touchMove.y * maxR}px)`;
+    }
+    joy.addEventListener('touchstart', e => { e.preventDefault(); handleJoy(e); }, { passive: false });
+    joy.addEventListener('touchmove', e => { e.preventDefault(); handleJoy(e); }, { passive: false });
+    joy.addEventListener('touchend', () => { touchMove.x = 0; touchMove.y = 0; knob.style.transform = ''; });
+
+    document.getElementById('tb-fire').addEventListener('touchstart', e => { e.preventDefault(); touchFireHeld = true; }, { passive: false });
+    document.getElementById('tb-fire').addEventListener('touchend', () => { touchFireHeld = false; });
+    document.getElementById('tb-special').addEventListener('touchstart', e => { e.preventDefault(); if (tanks[0]) fireBullet(tanks[0], 'special'); }, { passive: false });
+    document.getElementById('tb-rocket').addEventListener('touchstart', e => { e.preventDefault(); if (tanks[0]) fireBullet(tanks[0], 'rocket'); }, { passive: false });
+    document.getElementById('tb-shield').addEventListener('touchstart', e => { e.preventDefault(); if (tanks[0]) activateShield(tanks[0]); }, { passive: false });
+    document.getElementById('tb-armour').addEventListener('touchstart', e => { e.preventDefault(); if (tanks[0]) activateArmour(tanks[0]); }, { passive: false });
+
+    // Menu & UI Buttons
+    document.querySelectorAll('.map-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.map-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        currentMapIdx = Number(btn.dataset.map);
+      });
+    });
+    document.querySelectorAll('.ai-pill').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.ai-pill').forEach(b => b.classList.remove('active'));
+        btn.classList.add('active');
+        aiLevel = Number(btn.dataset.ai);
+        document.getElementById('ai-level-name').textContent = AI_NAMES[aiLevel];
+      });
+    });
+
+    function startGame(mode) {
+      gameMode = mode;
+      gameState = 'playing';
+      document.getElementById('menu-overlay').classList.add('hidden');
+      document.getElementById('gameover-overlay').classList.add('hidden');
+      initRound();
+      canvas.focus();
+    }
+
+    document.getElementById('start-1p-btn').addEventListener('click', () => startGame('ai'));
+    document.getElementById('start-2p-btn').addEventListener('click', () => startGame('pvp'));
+    document.getElementById('restart-btn').addEventListener('click', () => startGame(gameMode));
+    document.getElementById('play-again-btn').addEventListener('click', () => startGame(gameMode));
+    document.getElementById('next-map-btn').addEventListener('click', () => {
+      currentMapIdx = (currentMapIdx + 1) % MAPS.length;
+      startGame(gameMode);
+    });
+    document.getElementById('menu-btn').addEventListener('click', () => {
+      gameState = 'menu';
+      document.getElementById('menu-overlay').classList.remove('hidden');
+      document.getElementById('gameover-overlay').classList.add('hidden');
+    });
+    document.getElementById('gameover-menu-btn').addEventListener('click', () => {
+      gameState = 'menu';
+      document.getElementById('menu-overlay').classList.remove('hidden');
+      document.getElementById('gameover-overlay').classList.add('hidden');
+    });
+    document.getElementById('sound-btn').addEventListener('click', e => {
+      soundOn = !soundOn;
+      e.target.textContent = soundOn ? '🔊 ON' : '🔇 OFF';
+    });
+
+    resizeCanvas();
+    initRound();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
