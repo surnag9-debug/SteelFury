@@ -1,0 +1,11 @@
+{
+"name": "Steel Fury",
+"short_name": "Steel Fury",
+"description": "Steel Fury - Tactical Tank Battle Arena by Shivanand Pathak",
+"start_url": "./",
+"scope": "./",
+"display": "fullscreen",
+"orientation": "landscape",
+"background_color": "#0f172a",
+"theme_color": "#0f172a"
+}
